@@ -90,12 +90,15 @@ class ScoringManager:
         shields = self.age_shields[age]                  # the verified snapshot, identical on every peer
         for seat in self.state.live_peers:               # every live peer gets its tokens
             tokens = 0                                   # net victory/defeat points for this seat
+            defeats = 0                                  # number of -1 tokens (Strategists Guild counts neighbors' defeats)
             for neighbor in self.disconnects.get_neighbors(seat):   # compare against left and right neighbor
                 if shields[seat] > shields[neighbor]:
                     tokens += AGE_VICTORY_VP[age]        # win: +1 / +3 / +5
                 elif shields[seat] < shields[neighbor]:
                     tokens -= 1                          # defeat: -1 (a tie gives nothing)
+                    defeats += 1
             self.state.log[seat]["mil_tokens"] += tokens # append to the Public Log
+            self.state.log[seat]["defeats"] += defeats   # state.refresh() reads this for Strategists Guild
         self.pending_age = None                          # this Age is done
         if age == 3:                                     # Age III was the last military resolution, so our Public Log is final
             self._start_scoring()                        # and scoring can begin
@@ -173,4 +176,5 @@ class ScoringManager:
         """Call every ~100 ms from the game loop: enforces the SCORE_REPORT timeout (7.11)."""
         if self.scoring_started and not self.game_ended and time.monotonic() >= self.score_deadline:   # barrier expired
             for seat in sorted(self.disconnects.others - self.score_reports.keys()):   # peers that never sent a valid report
-                self.disconnects.mark_peer_disconnected(seat, "TIMEOUT")   # single miss (11.3); dropping the last laggard also concludes the game
+                # single miss (11.3); dropping the last laggard also concludes the game
+                self.disconnects.mark_peer_disconnected(seat, "TIMEOUT")   
