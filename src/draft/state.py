@@ -1,7 +1,7 @@
 """Shared game state + hook plumbing (Zed). One GameState per peer, shared by every module.
 Matches the interface Nori asked for: my_seat, live_peers, min_players, ring, log[seat]."""
 from dataclasses import dataclass
-from stats import tableau_stats
+from stats import tableau_stats, best_copied_guild
 
 
 @dataclass
@@ -29,7 +29,6 @@ class GameState:
         self.live_peers = set(ring)          # SHARED: the disconnect code removes seats from this
         self.min_players = min_players
         self.log = {s: SeatRecord() for s in self.ring}
-        self.copied_guild = {}               # seat -> guild chosen with Olympia B stage 3
 
     def have_quorum(self):
         return len(self.live_peers) >= self.min_players
@@ -53,9 +52,11 @@ class GameState:
         """Recompute every seat's record from the public tableaux. Does not touch
         mil_tokens / defeats (Nori's) or coins (set by the engine for my seat only)."""
         for s in self.ring:
-            st = tableau_stats(tabs[s], tabs[self.left_of(s)], tabs[self.right_of(s)], db,
-                               defeats_of=lambda x: self.log[x].defeats,
-                               copied_guild=self.copied_guild.get(s))
+            L, R = tabs[self.left_of(s)], tabs[self.right_of(s)]
+            defeats_of = lambda x: self.log[x].defeats
+            # Olympia B stage 3 copies the best neighbor guild, picked the same way on every peer
+            copied = best_copied_guild(tabs[s], L, R, db, defeats_of)
+            st = tableau_stats(tabs[s], L, R, db, defeats_of, copied)
             rec = self.log[s]
             for k, v in st.items():
                 setattr(rec, k, v)
