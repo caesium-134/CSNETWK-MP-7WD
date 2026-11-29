@@ -5,6 +5,7 @@
 #   no mode    defaults to autoplay, no human interaction 
 import argparse
 import os
+import time
 import sys
  
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,12 +53,15 @@ def main():
     args = parser.parse_args()
 
     set_verbose(args.v)
-    if args.v:
-        print("\nVerbose Mode activated\n")
 
     print("Starting up 7WD.")
     name = args.name or input("Enter host name.\n").strip()
     room = args.room or input("Enter room code.\n").strip()
+
+    if args.v:
+        os.makedirs(os.path.join(HERE, "logs"), exist_ok=True)
+        set_verbose(True, os.path.join(HERE, "logs", f"7wd_{name}_{time.strftime('%Y%m%d_%H%M%S')}.log"))
+        print("Verbose log: " + os.path.join(HERE, "logs"))
 
     try:
         from cards import load_cards, load_wonders
