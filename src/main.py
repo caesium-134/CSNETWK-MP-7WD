@@ -19,8 +19,7 @@ from protocol.timings import T_LOBBY_TIMEOUT
 
 
 def manual_chooser(peer, options):
-    """Ask the human which card + action to play. NOTE: other peers wait only T_TURN_TIMEOUT (8 s) for
-    your commit; two misses in a row get you disconnected (RFC 11.3), so be quick."""
+    # Ask  which card + action to play. NOTE: other peers wait only T_TURN_TIMEOUT (8 s) for a commit; two misses in a row get the user disconnected (RFC 11.3) 
     print(f"\n--- Age {peer.age} turn {peer.turn} | coins {peer.me.coins} | "
           f"built {len(peer.me.built)} | wonder stages {peer.me.stages}/{len(peer.me.board.stages)} ---")
     print("Your hand :", ", ".join(peer.hand))

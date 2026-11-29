@@ -1,6 +1,7 @@
 import socket
 import time
 import threading
+import sys 
 from protocol import verbose
 from sys import exit
 from protocol.packet import *
@@ -86,6 +87,8 @@ class Peer_Host():
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            if sys.platform == "win32":
+                sock.ioctl(socket.SIO_UDP_CONNRESET, False) 
             sock.bind(("", port))
             return sock
         except OSError:

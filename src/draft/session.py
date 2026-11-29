@@ -56,7 +56,7 @@ def _load_modules():
     missing = [n for n in ("disconnect_errors", "military_scoring") if n not in found]
     if missing:
         raise ModuleNotFoundError(
-            "Nori's file(s) not found anywhere under %s: %s.py. Add them to src/protocol/ "
+            "Crucial file(s) not found anywhere under %s: %s.py. Add them to src/protocol/ "
             "(disconnect_errors.py and military_scoring.py)." % (root, ".py, ".join(missing)))
     import protocol
     mods = {}
@@ -75,7 +75,7 @@ def _load_modules():
         sys.modules["protocol." + name] = mod                                   
         setattr(protocol, name, mod)
         mods[name] = mod
-    print("[session] loaded Nori's modules from " + os.path.dirname(found["disconnect_errors"]))
+    print("[session] loaded modules from " + os.path.dirname(found["disconnect_errors"]))
     return mods["disconnect_errors"], mods["military_scoring"]
 
 
@@ -363,7 +363,7 @@ class Session:
             self.net.stop()
 
     def _hello(self):
-        """RFC 7.5: HELLO every peer, wait for every HELLO_ACK, drop who stays silent after T_JOIN_TIMEOUT."""
+        # RFC 7.5: HELLO every peer, wait for every HELLO_ACK, drop who stays silent after T_JOIN_TIMEOUT 
         others = set(self.net.addrs) - {self.my_id}
         end, last = time.monotonic() + T_JOIN_TIMEOUT, 0.0
         while not others <= self.hello_acks:
@@ -375,23 +375,23 @@ class Session:
                 last = time.monotonic()
             self.step()
         for pid in others - self.hello_acks:
-            self.log(f"peer {pid} never answered HELLO: dropped")
+            self.log(f"Peer {pid} never answered HELLO: dropped")
             del self.net.addrs[pid]
         if len(self.net.addrs) < self.min_players:
-            raise SessionAborted("fewer than min_players answered HELLO")
-        self.log("all channels up")
+            raise SessionAborted("Fewer than min_players answered HELLO")
+        self.log("All channels up")
         # last nudge for peers still waiting for ACK
         self.net.broadcast(HELLO, {})                     
 
     def _ceremony(self):
         self.ceremony = SeedCeremony(self.net, self.my_id, list(self.net.addrs), self.wonders, self.db,
                                      use_sides=self.use_sides, min_players=self.min_players,
-                                     on_drop=lambda pid, why: self.log(f"ceremony dropped peer {pid} ({why})"))
+                                     on_drop=lambda pid, why: self.log(f"Ceremony dropped peer {pid} ({why})"))
         self.ceremony.start()
-        if not self.wait(lambda: self.ceremony.phase == "DONE", 3 * 10 + 5, "randomness ceremony"):
-            raise SessionAborted("randomness ceremony did not finish")
+        if not self.wait(lambda: self.ceremony.phase == "DONE", 3 * 10 + 5, "Randomness Ceremony"):
+            raise SessionAborted("Randomness ceremony did not finish.")
         r = self.result = self.ceremony.result
-        self.log(f"ceremony done: seat {r.my_seat}/{r.k}, wonder {r.boards[r.my_seat][0]} side {r.boards[r.my_seat][1]}")
+        self.log(f"Ceremony done: Seat {r.my_seat}/{r.k} | Wonder {r.boards[r.my_seat][0]} | Side {r.boards[r.my_seat][1]}")
 
     def _build_game(self):
         r = self.result
@@ -441,13 +441,14 @@ class Session:
         self.net.broadcast(ACTION_ANNOUNCE, ann)
         peer.on_action_announce(seat, ann)
         self.announced.add(seat)
-        # Wonder bonus build (Halikarnassus, Babylon B turn 6): a SECOND ACTION_ANNOUNCE, delivered to ourselves too.
-        # It must go out before our HAND_PASS so the neighbor never moves on without it.
+        # Wonder bonus build (Halikarnassus, Babylon B turn 6): a SECOND ACTION_ANNOUNCE, delivered 
+        # It must go out before our HAND_PASS so the neighbor doesn't move on without it 
         bonus = peer.bonus_action()
         if bonus:
             self.net.broadcast(ACTION_ANNOUNCE, bonus)
             peer.on_action_announce(seat, bonus)
-            self.log(f"Age {age} turn {turn}: bonus build {bonus['card_id']} ({bonus['bonus']})")
+            self.log(f"Age {age} Turn {turn}: bonus build {bonus['card_id']} ({bonus['bonus']})")
+            print()
         self.wait(lambda: self.state.live_peers <= self.announced, T_TURN_TIMEOUT, "ACTION_ANNOUNCE from everyone")
         
         # RFC 7.8 step 6
@@ -466,7 +467,7 @@ class Session:
         print("\n=========== FINAL SCORES ===========")
         for i, row in enumerate(rows, 1):
             mark = "  <== you" if row["seat"] == self.result.my_seat else ""
-            parts = " ".join(f"{k[:4]}={row[k]}" for k in ("military", "treasury", "wonder", "civilian",
+            parts = " ".join(f"{k}={row[k]}" for k in ("military", "treasury", "wonder", "civilian",
                                                             "scientific", "commercial", "guilds"))
             print(f"{i}. seat {row['seat']}  total {row['total']:>3}   {parts}{mark}")
         print(f"Winner: seat {rows[0]['seat']}")
