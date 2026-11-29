@@ -7,6 +7,18 @@ RAW = {"WOOD", "ORE", "STONE", "CLAY"}
 FREE = {"coins": 0, "res": {}}
 
 
+def effect_flags(effect):
+    """Special wonder-stage abilities, detected from the card database text."""
+    f = set()
+    if "Once per Age, build one card" in effect:
+        f.add("FREE_BUILD")        # Olympia A stage 2
+    if "final unplayed card" in effect:
+        f.add("LAST_CARD")         # Babylon B stage 2
+    if "from the discard pile" in effect:
+        f.add("DISCARD_BUILD")     # Halikarnassus (A stage 2, B stages 1 to 3)
+    return f
+
+
 def parse_production(effect):
     """'Produces 2 Clay' -> (('CLAY',), 2, sellable)
     'Produces 1 of: Ore, Clay (...)' -> (('ORE','CLAY'), 1, sellable)
@@ -29,11 +41,20 @@ class Tableau:
     def __init__(self, seat, board, db, coins=0):
         self.seat, self.board, self.db = seat, board, db
         self.built, self.stages, self.coins = [], 0, coins
+        self.free_used = set()     # Ages in which Olympia A's free build was already used (public)
+        self.owed = {}             # (age, turn) -> pending Halikarnassus free builds (public)
 
     def copy(self):
         t = Tableau(self.seat, self.board, self.db, self.coins)
         t.built, t.stages = list(self.built), self.stages
+        t.free_used, t.owed = set(self.free_used), dict(self.owed)
         return t
+
+    def has_ability(self, flag):
+        return any(flag in effect_flags(st.effect) for st in self.board.stages[:self.stages])
+
+    def free_build_available(self, age):
+        return age is not None and self.has_ability("FREE_BUILD") and age not in self.free_used
 
     def providers(self, for_sale=False):
         """List of (options, qty, sellable). A provider gives up to qty units of ONE option."""
@@ -140,12 +161,16 @@ def card_plan(card, me, left, right):
     return plan_payment(card.cost, me, left, right)
 
 
-def legal_actions(hand, me, left, right, db):
+def legal_actions(hand, me, left, right, db, age=None):
     """Everything this peer may commit to this turn: [(card_name, action, plan)].
-    Checked BEFORE CARD_COMMIT because an unaffordable BUILD is a violation (RFC 7.9)."""
+    Checked BEFORE CARD_COMMIT because an unaffordable BUILD is a violation (RFC 7.9).
+    Olympia A's once-per-Age free build counts as a way to afford a BUILD."""
     out = []
+    free = me.free_build_available(age)
     for name in hand:
         p = card_plan(db[name], me, left, right)
+        if p is None and free and name not in me.built:
+            p = {"coins": 0, "resources_bought": [], "spend": 0, "free": True}
         if p is not None:
             out.append((name, "BUILD", p))
         if me.stages < len(me.board.stages):

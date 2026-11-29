@@ -79,6 +79,29 @@ def tableau_stats(me, left, right, db, defeats_of=lambda seat: 0, copied_guild=N
         m = _VP.search(e)
         out["wonder"] += int(m.group(1)) if m else 0
         _symbols(e, out)                                   # Babylon A stage 2 = wildcard
-    if copied_guild and me.board.name == "Olympia" and me.board.side == "B" and me.stages >= 3:
+    if copied_guild and _has_copy_stage(me):
         out["guilds"] += _for_each_vp(db[copied_guild].effect, me, left, right, defeats_of)
+        _symbols(db[copied_guild].effect, out)             # copied Scientists Guild = a wildcard
     return out
+
+
+def _has_copy_stage(me):
+    return me.board.name == "Olympia" and me.board.side == "B" and me.stages >= 3
+
+
+def best_copied_guild(me, left, right, db, defeats_of=lambda seat: 0):
+    """Olympia B stage 3: the guild (built by a neighbor) that adds the most points to `me`.
+    Chosen automatically and deterministically (ties: alphabetical) so every peer computes the
+    same pick and the SCORE_REPORT cross-check agrees. Returns None if not applicable."""
+    if not _has_copy_stage(me):
+        return None
+    cands = sorted({n for tab in (left, right) for n in tab.built if db[n].color == "Purple"})
+    if not cands:
+        return None
+
+    def total(copied):
+        st = tableau_stats(me, left, right, db, defeats_of, copied)
+        return st["guilds"] + science_score(st["t"], st["c"], st["g"], st["w"])
+
+    base = total(None)
+    return max(cands, key=lambda n: total(n) - base)      # cands is sorted: first best wins ties

@@ -34,5 +34,10 @@ Updated after every ACTION_ANNOUNCE. Nori owns `mil_tokens` and `defeats`
 - resolve: `buys = peer.prepare_resolve()`, Natt runs RESOURCE_QUERY/OFFER/BUY for each,
   then `peer.commit_resolve()` returns the ACTION_ANNOUNCE payload to broadcast.
   If no neighbor answers: `peer.on_trade_timeout(neighbor_seat)` then `peer.commit_resolve()`.
+- **After your own announce:** deliver your own ACTION_ANNOUNCE to `peer.on_action_announce(my_seat, payload)` too
+  (the broadcast does not loop back). That is what updates your own tableau.
+- **Wonder bonus builds:** after `commit_resolve()` and your own announce, call `peer.bonus_action()`.
+  If it returns a payload (Halikarnassus, or Babylon B on turn 6), broadcast it as a SECOND ACTION_ANNOUNCE
+  and deliver it to your own `on_action_announce` as well. Then do `make_hand_pass()`.
 - seller side: `peer.offer_for(buyer_seat, resource)` gives qty_available and price_per_unit;
   `peer.on_resource_buy(payload)` credits coins.
