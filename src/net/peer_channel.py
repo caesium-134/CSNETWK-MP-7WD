@@ -5,11 +5,13 @@ import json
 import threading
 import time
 
+
 from protocol.packet import Packet
+
 from protocol.payload.payload import Payload
 from protocol.timings import RTO_INIT, RTO_MAX, RETRY_MAX
 from protocol.payload.payloadtypes import _TYPE_NAMES
-from protocol.verbose import is_verbose
+from protocol.verbose import is_verbose, _write
 
 FLAG_ACK = 1 << 0
 FLAG_RT = 1 << 1
@@ -32,13 +34,13 @@ def trace(direction: str, pkt, addr=None):
     where = f"peer {pkt.sender_peer_id}" if direction == "RX" else f"{addr}"
     arrow = "<-" if direction == "RX" else "->"
     if flags & FLAG_ACK:
-        print(f"[{direction}] {arrow} {where}  ACK of {name} ack_num={pkt.ack_num}")
+        _write(f"[{direction}] {arrow} {where}  ACK of {name} ack_num={pkt.ack_num}")
         return
     body = pkt.payload
     if dataclasses.is_dataclass(body):
         body = dataclasses.asdict(body)
     rt = " [RETRANSMIT]" if flags & FLAG_RT else ""
-    print(f"[{direction}] {arrow} {where}  {name} seq={pkt.seq_num}{rt} {body}")
+    _write(f"[{direction}] {arrow} {where}  {name} seq={pkt.seq_num}{rt} {body}")
 
 def _tx(host, addr, pkt):
     trace("TX", pkt, addr)

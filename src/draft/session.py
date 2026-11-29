@@ -14,7 +14,7 @@ HELLO / HELLO_ACK
 Connects the modules:
     seed.SeedCeremony (Natt), trading.TradeManager (Natt), turn.DraftPeer (Zed), state.GameState (Zed)
     protocol.disconnect_errors.DisconnectManager (Nori), protocol.military_scoring.ScoringManager (Nori)
-    peer_channel (mirai)
+    peer_channel (mirai), chat_manager (mirai)
 
 NOTE: 
 - GameNet below is a stand-in for per-peer channel layer (RFC section 6); need to be replaced  
@@ -34,6 +34,7 @@ import time
 
 from protocol.packet import Packet
 from protocol.timings import T_TURN_TIMEOUT, T_RESOURCE_TIMEOUT, T_SCORE_TIMEOUT, T_JOIN_TIMEOUT
+from net.chat import ChatManager
 from net.peer_channel import PeerChannel, FLAG_ACK
 
 def _load_modules():
@@ -115,6 +116,7 @@ class GameNet:
         # peer channels
         self.channels = {pid: PeerChannel(pid, a) for pid, a in self.addrs.items() if pid != my_id}
         self.exhausted = queue.Queue() 
+        self.on_chat = None
 
     def start(self):
         self.running.set()
@@ -189,7 +191,10 @@ class GameNet:
                             ev.set()
                     continue
                 for item in ch.on_incoming(self.host, self.sid, self.my_id, msg):
-                    self.inbox.put(item)
+                    if item[0] in (DIRECT_MESSAGE, GROUP_MESSAGE) and self.on_chat:
+                        self.on_chat(item[1], item[0], item[2])
+                    else:
+                        self.inbox.put(item)
             except Exception:
                 import traceback
                 traceback.print_exc()
@@ -215,6 +220,10 @@ class Session:
         # parked until then, so the sender's wonder bonus builds (extra red cards) are already in our log.
         self.age_closed = 0
         self.final = None
+
+        # chat manager
+        self.chat = ChatManager(self.net, self.my_id, lambda: self.seat_of, manual=chooser is not None)
+        self.net.on_chat = self.chat.handle
  
     def log(self, text):
         print(f"[{self.name}] {text}")
@@ -298,6 +307,7 @@ class Session:
         # chat never touches game state (RFC 7.12)
         if typ in (DIRECT_MESSAGE, GROUP_MESSAGE):        
             print(f"[chat {'DM' if typ == DIRECT_MESSAGE else 'GM'}] peer {sender}: {p.get('text')}")
+            self.chat.handle(sender, typ, p)
             return True
         # game objects not built yet
         if self.peer is None:
@@ -379,6 +389,7 @@ class Session:
             self._hello()
             self._ceremony()
             self._build_game()
+            self.chat.start()
             for age in (1, 2, 3):
                 self.peer.hand = deal_hands(self.decks[age], self.result.k)[self.result.my_seat]
                 for turn in range(1, 7):
