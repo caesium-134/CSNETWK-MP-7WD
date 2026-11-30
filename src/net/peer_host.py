@@ -1,15 +1,13 @@
 import socket
 import time
 import threading
+import sys 
 from protocol import verbose
-
 from sys import exit
-
 from protocol.packet import *
 from protocol.payload import *
 from protocol.timings import *
 from protocol.configs import * 
-
 
 #to-do:
 # implement udpee / mesh
@@ -55,37 +53,42 @@ class Peer_Host():
         # Reset to null
         self.game_socket = None
         
-    def send_message(self, address, message, socket):
+    def send_message(self, address, message, sock):
         '''Sends a message to other peers on a socket'''
         try:
-            socket.sendto(serialize_packet(message), address)
+            sock.sendto(serialize_packet(message), address)
             verbose.log_sent(self.name, address, message) # prints log if verbose mode is on
         except OSError:
             print("Error sending message")
 
 
-    def receive_message(self, socket): 
-        '''Receives a message on a socket from another peer'''        
-        if socket is None:
+    def receive_message(self, sock):
+        '''Receives a message on a socket from another peer.
+        (The parameter used to be called `socket`, which shadowed the socket module, so
+        `except socket.timeout` raised AttributeError the first time it was reached.)'''
+        if sock is None:
             return None, None
         try:
-            message_bytes, addr = socket.recvfrom(4096)
+            message_bytes, addr = sock.recvfrom(4096)
             # deserialize_packet is called here, so the loop receives a Packet object
             message = deserialize_packet(message_bytes)
-            verbose.log_received(self.name, addr, message) 
+            verbose.log_received(self.name, addr, message)
             return message, addr
         except socket.timeout:
             return None, None # Normal behavior, allow the loop to check its stop-flag
-        except (OSError, ValueError) as e:
-            print(f"Error receiving/deserializing message: {e}")
+        except (OSError, ValueError, IndexError) as e:  
+            if sock.fileno() != -1:
+                print(f"Error receiving/deserializing message: {e}")
             return None, None
 
     def init_socket(self, port):
-        '''Initialize a socket given a port'''
+        # Initialize a socket given a port 
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            if sys.platform == "win32":
+                sock.ioctl(socket.SIO_UDP_CONNRESET, False) 
             sock.bind(("", port))
             return sock
         except OSError:
