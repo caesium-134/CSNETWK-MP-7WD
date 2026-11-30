@@ -409,24 +409,20 @@ class Session:
 
     def _hello(self):
         # RFC 7.5: HELLO every peer, wait for every HELLO_ACK, drop who stays silent after T_JOIN_TIMEOUT 
+        # Resolved with ARQ from peer_channel
         others = set(self.net.addrs) - {self.my_id}
-        end, last = time.monotonic() + T_JOIN_TIMEOUT, 0.0
+        end = time.monotonic() + T_JOIN_TIMEOUT
+        self.net.broadcast(HELLO, {})
         while not others <= self.hello_acks:
             if time.monotonic() > end:
                 break
-            # no ARQ here; just repeat until answered
-            if time.monotonic() - last > 0.5:             
-                self.net.broadcast(HELLO, {})
-                last = time.monotonic()
             self.step()
         for pid in others - self.hello_acks:
             self.log(f"Peer {pid} never answered HELLO: dropped")
-            del self.net.addrs[pid]
+            self.net.drop_peer(pid)
         if len(self.net.addrs) < self.min_players:
             raise SessionAborted("Fewer than min_players answered HELLO")
-        self.log("All channels up")
-        # last nudge for peers still waiting for ACK
-        self.net.broadcast(HELLO, {})                     
+        self.log("All channels up")            
 
     def _ceremony(self):
         self.ceremony = SeedCeremony(self.net, self.my_id, list(self.net.addrs), self.wonders, self.db,
