@@ -94,6 +94,8 @@ def deserialize_packet(recv_message: bytes) -> Packet:
     payload_bytes = recv_message[32:32 + payload_length]
     if payload_length:
         payload_dict = convert_from_json(payload_bytes.decode("utf-8"))  
+    else:
+        payload_dict = {}
 
     payload_obj = payload_dict
 
