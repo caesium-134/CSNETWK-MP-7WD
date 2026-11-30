@@ -14,6 +14,7 @@ HELLO / HELLO_ACK
 Connects the modules:
     seed.SeedCeremony (Natt), trading.TradeManager (Natt), turn.DraftPeer (Zed), state.GameState (Zed)
     protocol.disconnect_errors.DisconnectManager (Nori), protocol.military_scoring.ScoringManager (Nori)
+    peer_channel (mirai), chat_manager (mirai)
 
 NOTE: 
 - GameNet below is a stand-in for per-peer channel layer (RFC section 6); need to be replaced  
@@ -33,7 +34,8 @@ import time
 
 from protocol.packet import Packet
 from protocol.timings import T_TURN_TIMEOUT, T_RESOURCE_TIMEOUT, T_SCORE_TIMEOUT, T_JOIN_TIMEOUT
-
+from net.chat import ChatManager
+from net.peer_channel import PeerChannel, FLAG_ACK
 
 def _load_modules():
     import importlib
@@ -109,7 +111,12 @@ class GameNet:
         self.seat_to_peer = {}
         self.inbox = queue.Queue()
         self.running = threading.Event()
-        self._seq, self._pongs, self._lock = {}, {}, threading.Lock()
+        self._pongs = {}
+        
+        # peer channels
+        self.channels = {pid: PeerChannel(pid, a) for pid, a in self.addrs.items() if pid != my_id}
+        self.exhausted = queue.Queue() 
+        self.on_chat = None
 
     def start(self):
         self.running.set()
@@ -118,53 +125,79 @@ class GameNet:
         except AttributeError:
             pass
         threading.Thread(target=self._receive_loop, daemon=True).start()
+        threading.Thread(target=self._retransmit_loop, daemon=True).start()
 
     def stop(self):
         self.running.clear()
 
-    def _send_peer(self, peer_id, typ, payload):
-        if peer_id == self.my_id or peer_id not in self.addrs:
+    def drop_peer(self, pid):                   # call wherever you del/filter self.addrs
+        self.addrs.pop(pid, None)
+        self.channels.pop(pid, None)
+
+    def _send_peer(self, peer_id, typ, payload, reliable=True):
+        ch = self.channels.get(peer_id)
+        if ch is None:
             return
-        with self._lock:
-            seq = self._seq[peer_id] = self._seq.get(peer_id, 0) + 1
-        body = dataclasses.make_dataclass("Body", [(k, object) for k in payload])(**payload)
-        packet = Packet(ver=1, type=typ, flags=0, reserved=0, session_id=self.sid, sender_peer_id=self.my_id,
-                        payload_length=0, seq_num=seq, ack_num=0, payload=body)
-        self.host.send_message(self.addrs[peer_id], packet, self.host.game_socket)
+        try:
+            ch.send_packet(self.host, self.sid, self.my_id, typ, payload, reliable=reliable)
+        except Exception:
+            import traceback; traceback.print_exc()
 
     def broadcast(self, typ, payload):
-        # RFC 4: N-1 unicast sends
-        for pid in list(self.addrs):                      
+        for pid in list(self.channels):
             self._send_peer(pid, typ, payload)
 
     def send(self, seat, typ, payload):
         self._send_peer(self.seat_to_peer[seat], typ, payload)
 
     def ping(self, seat) -> bool:
-        # PING seat and wait up to T_RESOURCE_TIMEOUT for matching PONG  
         stamp = int(time.monotonic() * 1000) + random.randint(0, 999)
         ev = threading.Event()
         self._pongs[stamp] = ev
-        self.send(seat, PING, {"sent_at_ms": stamp})
+        self._send_peer(self.seat_to_peer[seat], PING, {"sent_at_ms": stamp}, reliable=False)
         ok = ev.wait(T_RESOURCE_TIMEOUT)
         self._pongs.pop(stamp, None)
         return ok
 
+    def _retransmit_loop(self):
+        while self.running.is_set():
+            for pid, ch in list(self.channels.items()):
+                if ch.tick_retransmit(self.host):
+                    self.exhausted.put(pid)
+            time.sleep(0.05)
+
     def _receive_loop(self):
         while self.running.is_set():
-            msg, addr = self.host.receive_message(self.host.game_socket)
-            if msg is None or msg.session_id != self.sid or not isinstance(msg.payload, dict):
-                continue
-            sender = msg.sender_peer_id
-            # answered here, immediately (RFC 10)
-            if msg.type == PING:                         
-                self._send_peer(sender, PONG, {"echo_sent_at_ms": msg.payload.get("sent_at_ms", 0)})
-            elif msg.type == PONG:
-                ev = self._pongs.get(msg.payload.get("echo_sent_at_ms"))
-                if ev:
-                    ev.set()
-            else:
-                self.inbox.put((msg.type, sender, msg.payload))
+            try:
+                msg, addr = self.host.receive_message(self.host.game_socket)
+                if msg is None:
+                    continue                
+                if msg.session_id != self.sid:
+                    continue
+                ch = self.channels.get(msg.sender_peer_id)
+                if ch is None:
+                    continue
+                is_ack = bool((msg.flags or 0) & FLAG_ACK)
+                if not is_ack and msg.type in (PING, PONG):
+                    p = msg.payload
+                    if not isinstance(p, dict):
+                        continue
+                    if msg.type == PING:
+                        self._send_peer(msg.sender_peer_id, PONG,
+                                        {"echo_sent_at_ms": p.get("sent_at_ms", 0)}, reliable=False)
+                    else:
+                        ev = self._pongs.get(p.get("echo_sent_at_ms"))
+                        if ev:
+                            ev.set()
+                    continue
+                for item in ch.on_incoming(self.host, self.sid, self.my_id, msg):
+                    if item[0] in (DIRECT_MESSAGE, GROUP_MESSAGE) and self.on_chat:
+                        self.on_chat(item[1], item[0], item[2])
+                    else:
+                        self.inbox.put(item)
+            except Exception:
+                import traceback
+                traceback.print_exc()
 
 # SESSION
 class Session:
@@ -187,19 +220,29 @@ class Session:
         # parked until then, so the sender's wonder bonus builds (extra red cards) are already in our log.
         self.age_closed = 0
         self.final = None
+
+        # chat manager
+        self.chat = ChatManager(self.net, self.my_id, lambda: self.seat_of, manual=chooser is not None)
+        self.net.on_chat = self.chat.handle
  
     def log(self, text):
         print(f"[{self.name}] {text}")
 
     def step(self, block=0.02):
-        # drain inbox, retry parked messages, and run timers 
+        while True:
+            try:
+                pid = self.net.exhausted.get_nowait()
+            except queue.Empty:
+                break
+            seat = self.seat_of.get(pid)
+            if seat is not None and self.disconnects:
+                self.disconnects.initiate_timeout_consensus(seat)
         try:
             item = self.net.inbox.get(timeout=block)
         except queue.Empty:
             item = None
         while item is not None:
             typ, sender, payload = item
-            # per-sender FIFO: never let a message overtake an earlier parked one
             if any(d[1] == sender for d in self.deferred) or not self.process(typ, sender, payload):
                 self.deferred.append((typ, sender, payload, time.monotonic()))
             try:
@@ -264,6 +307,7 @@ class Session:
         # chat never touches game state (RFC 7.12)
         if typ in (DIRECT_MESSAGE, GROUP_MESSAGE):        
             print(f"[chat {'DM' if typ == DIRECT_MESSAGE else 'GM'}] peer {sender}: {p.get('text')}")
+            self.chat.handle(sender, typ, p)
             return True
         # game objects not built yet
         if self.peer is None:
@@ -345,6 +389,7 @@ class Session:
             self._hello()
             self._ceremony()
             self._build_game()
+            self.chat.start()
             for age in (1, 2, 3):
                 self.peer.hand = deal_hands(self.decks[age], self.result.k)[self.result.my_seat]
                 for turn in range(1, 7):
