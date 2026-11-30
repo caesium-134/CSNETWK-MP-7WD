@@ -28,19 +28,14 @@ def _type_int(t):
 def trace(direction: str, pkt, addr=None):
     if not is_verbose():
         return
+    
     flags = pkt.flags or 0
-    typ = _type_int(pkt.type)
-    name = _TYPE_NAMES.get(typ, hex(typ))
-    where = f"peer {pkt.sender_peer_id}" if direction == "RX" else f"{addr}"
-    arrow = "<-" if direction == "RX" else "->"
-    if flags & FLAG_ACK:
-        _write(f"[{direction}] {arrow} {where}  ACK of {name} ack_num={pkt.ack_num}")
+
+    if flags & FLAG_ACK or not flags & FLAG_RT:
         return
-    body = pkt.payload
-    if dataclasses.is_dataclass(body):
-        body = dataclasses.asdict(body)
-    rt = " [RETRANSMIT]" if flags & FLAG_RT else ""
-    _write(f"[{direction}] {arrow} {where}  {name} seq={pkt.seq_num}{rt} {body}")
+    
+    name = _TYPE_NAMES.get(_type_int(pkt.type), hex(_type_int(pkt.type)))
+    _write(f"[RETRANSMIT] -> {addr}  {name} seq={pkt.seq_num}")
 
 def _tx(host, addr, pkt):
     trace("TX", pkt, addr)

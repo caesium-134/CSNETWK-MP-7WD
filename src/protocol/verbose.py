@@ -28,13 +28,11 @@ def _write(line):
 # e.g. [14:32:07] [John] SENT -> ('127.0.0.0', 5000): Hello 
 def log_sent(peer_name, dest, message): 
     write_sent(peer_name, dest, message)
-    return
     if VERBOSE: 
         print(f"[{_ts()}] [{peer_name}] SENT -> {dest}: {message}") 
 
 def log_received(peer_name, source, message):
     write_received(peer_name, source, message)
-    return
     if VERBOSE: 
         print(f"[{_ts()}] [{peer_name}] RECEIVED <- {source}: {message}")
 
