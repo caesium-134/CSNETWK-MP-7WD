@@ -30,18 +30,16 @@
 
 ## Deviations from RFC
 1. The RFC writes SHA256(card_id || action || nonce) with no separator. We use plain string concatenation, nonce as 64 lowercase hex chars. (RFC 7.8 steps 1 and 3)
-2. Everything in production, trade prices, affordability works only from PUBLIC info (tableaux) plus the buyer's own coins,
-so every peer can compute the same answer (RFC 7.9). 
-3. **RFC 7.6:**  
+2. **RFC 7.6:**  
 - Hex nonces (n_P) are converted to raw bytes before hashing: commitment = SHA256(bytes.fromhex(n_P)).hex()
 - seed = SHA256(n_1 || ... || n_k) over the raw 32-byte nonces (n_P), ascending Sender Peer ID.
 - Ring key  = SHA256(seed || peer_id as ONE byte), ascending. Position = Seat.
 - Board key = SHA256(seed || board_name utf-8), ascending, first k; side = low bit of the LAST byte of SHA256(seed || board_name || b"side") when sides are enabled (0 = A, 1 = B), otherwise always A.
 - Guild key  = SHA256(seed || card_name utf-8), ascending, first k+2.
 - PRNG (for the Age shuffles): HashPRNG below, stream block i = SHA256(seed || label || i as 8-byte big-endian), Fisher-Yates from the end, unbiased rejection sampling.  
-4. **Zero-cost BUILD (7.8 step 5):** besides chain builds, we also accept a zero cost_paid when the printed cost is "Free" (e.g. Lumber Yard) or when the builder paid fully from its own production. Otherwise legal builds get flagged.
-5. **PROTOCOL_VIOLATION** is not in the ERROR code list (8.2), though 11.2 says to raise it.
-6. **cost_paid.coins** means coins paid to the bank for the card's printed coin cost. Neighbor purchases go in resources_bought.
+3. **Zero-cost BUILD (7.8 step 5):** besides chain builds, we also accept a zero cost_paid when the printed cost is "Free" (e.g. Lumber Yard) or when the builder paid fully from its own production. Otherwise legal builds get flagged.
+4. **PROTOCOL_VIOLATION** is not in the ERROR code list (8.2), though 11.2 says to raise it.
+5. **cost_paid.coins** means coins paid to the bank for the card's printed coin cost. Neighbor purchases go in resources_bought.
 
 ### Wonder abilities
 - **Olympia A stage 2:** free build once per Age, announced as a BUILD with zero cost_paid.
