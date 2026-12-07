@@ -6,7 +6,7 @@
 ```
 ### Verbose mode enabled; Autoplay mode 
 ```bash
-    python main.py --verbose
+    python main.py --v
 ```
 ### Verbose mode disabled; Manual mode
 ```bash
