@@ -36,7 +36,7 @@
 - Ring key  = SHA256(seed || peer_id as ONE byte), ascending. Position = Seat.
 - Board key = SHA256(seed || board_name utf-8), ascending, first k; side = low bit of the LAST byte of SHA256(seed || board_name || b"side") when sides are enabled (0 = A, 1 = B), otherwise always A.
 - Guild key  = SHA256(seed || card_name utf-8), ascending, first k+2.
-- PRNG (for the Age shuffles): HashPRNG below, stream block i = SHA256(seed || label || i as 8-byte big-endian), Fisher-Yates from the end, unbiased rejection sampling.  
+- PRNG (for the Age shuffles): HashPRNG, stream block i = SHA256(seed || label || i as 8-byte big-endian), Fisher-Yates from the end, unbiased rejection sampling.  
 3. **Zero-cost BUILD (7.8 step 5):** besides chain builds, we also accept a zero cost_paid when the printed cost is "Free" (e.g. Lumber Yard) or when the builder paid fully from its own production. Otherwise legal builds get flagged.
 4. **PROTOCOL_VIOLATION** is not in the ERROR code list (8.2), though 11.2 says to raise it.
 5. **cost_paid.coins** means coins paid to the bank for the card's printed coin cost. Neighbor purchases go in resources_bought.
