@@ -12,10 +12,6 @@
 ```bash
     python main.py --manual
 ```
-### Verbose mode enabled; Manual mode
-```bash
-    python main.py --verbose --manual
-```
 
 ## Work Distribution Matrix 
 | Task / Feature | Member 1 (Mirai) | Member 2 (Natt) | Member 3 (Zed) | Member 4 (Nori) |
