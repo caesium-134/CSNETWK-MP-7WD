@@ -121,7 +121,7 @@ class ScoringManager:
         e = self.state.log[seat]                         # that peer's entry in the Public Log
         score = {
             "military": e["mil_tokens"],                 # tokens accumulated over the 3 Ages
-            "treasury": e["coins"] // 3,                 # 1 VP per 3 coins, rounded down
+            "treasury": (e["coins"] or 0) // 3,          # 1 VP per 3 coins, rounded down; coins we never learned (None) count as 0                 # 1 VP per 3 coins, rounded down
             "wonder": e["wonder"],                       # VP printed on built wonder stages
             "civilian": e["civilian"],                   # blue cards
             "scientific": self.compute_scientific_score(e["t"], e["c"], e["g"], e["w"]),   # green cards

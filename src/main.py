@@ -5,7 +5,10 @@
 #   no mode    defaults to autoplay, no human interaction 
 import argparse
 import os
+import time
 import sys
+
+from net.chat import ask
  
 HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (HERE, os.path.join(HERE, "draft")):
@@ -16,7 +19,6 @@ from net.peer_host import Peer_Host
 from net.lobby.lobby import Lobby
 from protocol.verbose import set_verbose
 from protocol.timings import T_LOBBY_TIMEOUT
-
 
 def manual_chooser(peer, options):
     # Ask  which card + action to play. NOTE: other peers wait only T_TURN_TIMEOUT (8 s) for a commit; two misses in a row get the user disconnected (RFC 11.3) 
@@ -29,7 +31,7 @@ def manual_chooser(peer, options):
         print(f"  {i:>2}. {action:<12} {card}{cost}")
     while True:
         try:
-            n = int(input("Choose a number: "))
+            n = int(ask("Choose a number: "))
             if 1 <= n <= len(options):
                 print("Waiting for the other players...")
                 return options[n - 1][0], options[n - 1][1]
@@ -52,12 +54,15 @@ def main():
     args = parser.parse_args()
 
     set_verbose(args.v)
-    if args.v:
-        print("\nVerbose Mode activated\n")
 
     print("Starting up 7WD.")
     name = args.name or input("Enter host name.\n").strip()
     room = args.room or input("Enter room code.\n").strip()
+
+    if args.v:
+        os.makedirs(os.path.join(HERE, "logs"), exist_ok=True)
+        set_verbose(True, os.path.join(HERE, "logs", f"7wd_{name}_{time.strftime('%Y%m%d_%H%M%S')}.log"))
+        print("Verbose log: " + os.path.join(HERE, "logs"))
 
     try:
         from cards import load_cards, load_wonders

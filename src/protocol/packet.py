@@ -49,7 +49,11 @@ class Packet():
 
 def serialize_packet(packet: Packet) -> bytes:
     '''Serializes packet object into bytes for sending'''
-    payload_bytes = convert_to_json(asdict(packet.payload)).encode("utf-8")
+    body = asdict(packet.payload)
+    if packet.flags & 1 and not body:
+        payload_bytes = b""
+    else:
+        payload_bytes = convert_to_json(body).encode("utf-8")
     packet.payload_length = len(payload_bytes)
 
     header =  packet.ver.to_bytes(1, 'big')
@@ -71,6 +75,11 @@ def serialize_packet(packet: Packet) -> bytes:
 def deserialize_packet(recv_message: bytes) -> Packet:
     '''Deserializes bytes received to reconstruct a packet object'''
 
+    if len(recv_message) < 32 or recv_message[0] != 1 or not 1 <= recv_message[1] <= 0x19:
+        raise ValueError("bad header")
+    if 32 + int.from_bytes(recv_message[22:24], "big") > len(recv_message):
+        raise ValueError("bad length")
+
     ver = recv_message[0]
     msg_type = recv_message[1]
     flags = recv_message[2]
@@ -83,7 +92,10 @@ def deserialize_packet(recv_message: bytes) -> Packet:
     ack_num = int.from_bytes(recv_message[28:32], "big")
 
     payload_bytes = recv_message[32:32 + payload_length]
-    payload_dict = convert_from_json(payload_bytes.decode("utf-8"))
+    if payload_length:
+        payload_dict = convert_from_json(payload_bytes.decode("utf-8"))  
+    else:
+        payload_dict = {}
 
     payload_obj = payload_dict
 
