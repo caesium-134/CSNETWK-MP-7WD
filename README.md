@@ -21,17 +21,17 @@
 ### Table showing work distribution 
 | Task / Feature | Member 1 (Mirai) | Member 2 (Natt) | Member 3 (Zed) | Member 4 (Nori) |
 |---|---|---|---|---|
-| UDP socket handling, message framing, and per-peer channel management |--------x--------| | | |
-| Lobby Phase: presence gossip, roster convergence, session formation | |--------x-------| | |
-| Randomness Ceremony & Ring/Wonder/Guild derivation (commit-reveal) | |--------x-------| | |
-| Draft Turn engine (commit-reveal, hand pass, all Ages and turns) | | |--------x-------| | 
-| Resource Trading logic | |--------x-------| | |
-| Military Resolution & End-of-Game scoring consensus | | | |--------x-------|
-| Peer disconnection consensus & error handling | | | |--------x-------|
-| Message serialisation/deserialisation (all message types) |--------x--------| | | |
-| Verbose mode (message logging, toggle on/off) |--------x--------| | | |
-| Testing & interoperability | |--------x-------| | |
-| README / documentation / AI disclosure | | |--------x-------| |  
+| UDP socket handling, message framing, and per-peer channel management |------x-------| | | |
+| Lobby Phase: presence gossip, roster convergence, session formation | |------x------| | |
+| Randomness Ceremony & Ring/Wonder/Guild derivation (commit-reveal) | |------x------| | |
+| Draft Turn engine (commit-reveal, hand pass, all Ages and turns) | | |------x------| | 
+| Resource Trading logic | |------x------| | |
+| Military Resolution & End-of-Game scoring consensus | | | |------x------|
+| Peer disconnection consensus & error handling | | | |------x------|
+| Message serialisation/deserialisation (all message types) |------x-------| | | |
+| Verbose mode (message logging, toggle on/off) |------x-------| | | |
+| Testing & interoperability | |------x------| | |
+| README / documentation / AI disclosure | | |------x------| |  
 
 ## Deviations from RFC
 1. The RFC writes SHA256(card_id || action || nonce) with no separator. We use plain string concatenation, nonce as 64 lowercase hex chars. (RFC 7.8 steps 1 and 3)
