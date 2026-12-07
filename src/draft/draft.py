@@ -11,7 +11,6 @@ def sha256_hex(data: str) -> str:
 # ---- Commit / reveal (RFC 7.8 steps 1 and 3) ----
 # NOTE: the RFC writes SHA256(card_id || action || nonce) with no separator.
 # We use plain string concatenation, nonce as 64 lowercase hex chars.
-# Agree on this with your group (and any group you test with).
 
 def make_nonce() -> str:
     return os.urandom(32).hex()

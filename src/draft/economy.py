@@ -1,4 +1,4 @@
-"""Production, trade prices, affordability (Member 3).
+"""Production, trade prices, affordability.
 Everything here works only from PUBLIC info (tableaux) plus the buyer's own coins,
 so every peer can compute the same answer (RFC 7.9)."""
 import re

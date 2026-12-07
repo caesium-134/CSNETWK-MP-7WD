@@ -1,5 +1,4 @@
-"""Plays full games offline (no sockets) to test the draft engine. Run: python3 simulate.py"""
-import random
+# Plays full games offline (no sockets) to test the draft engine. Run: python simulate.py 
 from cards import load_cards, load_wonders
 from draft import build_age_deck, deal_hands
 from collections import Counter
@@ -7,9 +6,8 @@ from state import GameState
 from stats import best_copied_guild
 from turn import DraftPeer
 
-
 class Recorder:
-    """Stands in for Nori's managers and records every hook call."""
+    # stands in for managers and records every hook call 
     def __init__(self):
         self.age_ends, self.barriers, self.timeouts = [], [], []
 
@@ -19,7 +17,7 @@ class Recorder:
 
 
 def run(k, seed, verbose=False, drop=None, events=None):
-    """drop=(age, turn, seat): that seat disconnects right before that turn begins."""
+    # drop=(age, turn, seat): that seat disconnects right before that turn begins 
     db, wonders = load_cards(), load_wonders()
     rng = random.Random(seed)
     names = rng.sample(sorted({n for n, _ in wonders}), k)
@@ -37,7 +35,7 @@ def run(k, seed, verbose=False, drop=None, events=None):
         for p, h in zip(peers, deal_hands(deck, k)):
             p.hand = h
         for turn in range(1, 7):
-            if drop and drop[:2] == (age, turn):          # Nori's code removes it from live_peers
+            if drop and drop[:2] == (age, turn):          # removed from live_peers
                 for p in peers:
                     p.state.live_peers.discard(drop[2])
             lp = live()
@@ -91,7 +89,7 @@ def run(k, seed, verbose=False, drop=None, events=None):
             a, b = p.state.log[s], lp[0].state.log[s]
             for f in ("shields", "t", "c", "g", "w", "wonder", "civilian", "commercial", "guilds"):
                 assert getattr(a, f) == getattr(b, f), (s, f)
-    for p in lp:                                          # hooks were called as Nori expects
+    for p in lp:                                          # hooks were called 
         h = hooks[p.seat]
         assert h.age_ends == [1, 2, 3] and len(h.barriers) == 18 and not any(h.barriers)
     if events is not None:

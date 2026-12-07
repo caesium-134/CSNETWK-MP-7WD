@@ -15,8 +15,7 @@ Connects the modules:
     seed.SeedCeremony (Natt), trading.TradeManager (Natt), turn.DraftPeer (Zed), state.GameState (Zed)
     protocol.disconnect_errors.DisconnectManager (Nori), protocol.military_scoring.ScoringManager (Nori)
 
-NOTE: 
-- GameNet below is a stand-in for per-peer channel layer (RFC section 6); need to be replaced  
+NOTE:  
 - plain UDP unicast to every peer, NO sequence-number ARQ, no retransmission, no reordering buffer 
 - fine on a LAN / localhost, not RFC-conforming under loss 
 - needs: broadcast(type, payload), send(seat, type, payload),

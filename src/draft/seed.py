@@ -16,9 +16,9 @@ tick()                  call every ~100 ms; enforces T_SEED_TIMEOUT on each of t
 result                  None until the ceremony is DONE, then a returns ceremony result
 
 NOTE (for README): 
-- Hex nonces (n_P) are converted to raw bytes before hashing:   commitment = SHA256(bytes.fromhex(n_P)).hex()
+- Hex nonces (n_P) are converted to raw bytes before hashing: commitment = SHA256(bytes.fromhex(n_P)).hex()
 - seed = SHA256(n_1 || ... || n_k) over the raw 32-byte nonces (n_P), ascending Sender Peer ID.
-- Ring key  = SHA256(seed || peer_id as ONE byte), ascending.      Position = Seat.
+- Ring key  = SHA256(seed || peer_id as ONE byte), ascending. Position = Seat.
 - Board key = SHA256(seed || board_name utf-8), ascending, first k; side = low bit of the LAST byte of
   SHA256(seed || board_name || b"side") when sides are enabled (0 = A, 1 = B), otherwise always A.
 - Guild key  = SHA256(seed || card_name utf-8), ascending, first k+2.
