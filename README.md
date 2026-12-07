@@ -42,7 +42,6 @@ so every peer can compute the same answer (RFC 7.9).
 4. **Zero-cost BUILD (7.8 step 5):** besides chain builds, we also accept a zero cost_paid when the printed cost is "Free" (e.g. Lumber Yard) or when the builder paid fully from its own production. Otherwise legal builds get flagged.
 5. **PROTOCOL_VIOLATION** is not in the ERROR code list (8.2), though 11.2 says to raise it.
 6. **cost_paid.coins** means coins paid to the bank for the card's printed coin cost. Neighbor purchases go in resources_bought.
-7. **Commitment** is SHA256(card_id + action + nonce) as plain concatenation, nonce as 64 hex chars.
 
 ### Wonder abilities
 - **Olympia A stage 2:** free build once per Age, announced as a BUILD with zero cost_paid.
