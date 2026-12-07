@@ -18,7 +18,6 @@
 ```
 
 ## Work Distribution Matrix 
-### Table showing work distribution 
 | Task / Feature | Member 1 (Mirai) | Member 2 (Natt) | Member 3 (Zed) | Member 4 (Nori) |
 |---|---|---|---|---|
 | UDP socket handling, message framing, and per-peer channel management |------x-------| | | |
